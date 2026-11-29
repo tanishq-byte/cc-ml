@@ -34,7 +34,9 @@ services:
         condition: service_healthy
     entrypoint: ["/bin/bash", "-ec"]
     command:
-      - /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic images --partitions 8 --replication-factor 1
+      - |
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic images --partitions 8 --replication-factor 1
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic images-dead-letter --partitions 8 --replication-factor 1
     networks:
       - clusterflow
     restart: "no"
@@ -158,18 +160,49 @@ services:
     networks:
       - clusterflow
 
-  # M4 supplies the worker image; omit container_name to allow --scale worker=N.
-  # worker:
-  #   image: clusterflow-worker
-  #   env_file:
-  #     - .env
-  #   depends_on:
-  #     kafka:
-  #       condition: service_healthy
-  #     postgres:
-  #       condition: service_healthy
-  #   networks:
-  #     - clusterflow
+  worker:
+    build:
+      context: .
+      dockerfile: k8s/dummy-worker/Dockerfile
+    image: clusterflow-worker:phase2
+    cpus: 1.5
+    mem_limit: 1400m
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC: images
+      KAFKA_DEAD_LETTER_TOPIC: images-dead-letter
+      KAFKA_GROUP_ID: clusterflow-workers
+      API_BASE_URL: http://api:8000
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-clusterflow}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-clusterflow-dev-secret}
+      MINIO_BUCKET: ${MINIO_BUCKET:-images}
+      MINIO_REGION: ${MINIO_REGION:-us-east-1}
+      MINIO_SECURE: "false"
+      QDRANT_URL: http://qdrant:6333
+      ML_MODEL: clip
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      KAFKA_SESSION_TIMEOUT_MS: "30000"
+      KAFKA_HEARTBEAT_INTERVAL_MS: "3000"
+      MAX_PROCESSING_ATTEMPTS: "3"
+      RETRY_BACKOFF_SECONDS: "2"
+      METRICS_PORT: "8001"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      api:
+        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
+      qdrant:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - clusterflow
 
 networks:
   clusterflow:

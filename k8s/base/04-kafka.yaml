@@ -113,3 +113,4 @@ spec:
                 sleep 3
               done
               /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic images --partitions 8 --replication-factor 1
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic images-dead-letter --partitions 8 --replication-factor 1
