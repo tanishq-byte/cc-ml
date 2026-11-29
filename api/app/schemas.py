@@ -62,7 +62,7 @@ class ImageStatusUpdate(BaseModel):
     phash: str | None = None
     cluster_id: int | None = None
     error: str | None = None
-
+    retries: int | None = Field(default=None, ge=0)
 
 class UploadFailure(BaseModel):
     filename: str

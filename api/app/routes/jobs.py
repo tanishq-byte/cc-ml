@@ -105,6 +105,8 @@ async def update_image_status(
         image.cluster_id = payload.cluster_id
     if "error" in payload.model_fields_set:
         image.error = payload.error
+    if "retries" in payload.model_fields_set:
+        image.retries = payload.retries
     image.processed_at = (
         datetime.now(timezone.utc)
         if payload.status in {"processed", "failed"}
